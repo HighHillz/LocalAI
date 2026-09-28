@@ -1,0 +1,60 @@
+"""Settings, read from ~/.config/lumen-agent/config.toml over built-in defaults."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def config_dir() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "lumen-agent"
+
+
+@dataclass
+class Config:
+    model: str = "qwen3:4b-instruct"
+    context: int = 16384
+    think: bool = False
+    host: str = "http://localhost:11434"
+    max_steps: int = 12
+    max_tool_output: int = 8000
+    allowed_dirs: list[Path] = field(
+        default_factory=lambda: [Path.home() / d for d in ("Documents", "Downloads", "projects")]
+    )
+    max_read_bytes: int = 200_000
+    finance_url: str = ""
+    finance_key_file: Path = field(default_factory=lambda: config_dir() / "finance.key")
+
+
+def load(path: Path | None = None) -> Config:
+    """Loads the config file if present; a missing file or key keeps the default."""
+    path = path or config_dir() / "config.toml"
+    cfg = Config()
+    if not path.exists():
+        return cfg
+    with path.open("rb") as f:
+        raw = tomllib.load(f)
+
+    model = raw.get("model", {})
+    cfg.model = model.get("name", cfg.model)
+    cfg.context = int(model.get("context", cfg.context))
+    cfg.think = bool(model.get("think", cfg.think))
+    cfg.host = model.get("host", cfg.host)
+
+    agent = raw.get("agent", {})
+    cfg.max_steps = int(agent.get("max_steps", cfg.max_steps))
+    cfg.max_tool_output = int(agent.get("max_tool_output", cfg.max_tool_output))
+
+    files = raw.get("files", {})
+    if "allowed" in files:
+        cfg.allowed_dirs = [Path(p).expanduser() for p in files["allowed"]]
+    cfg.max_read_bytes = int(files.get("max_read_bytes", cfg.max_read_bytes))
+
+    finance = raw.get("finance", {})
+    cfg.finance_url = finance.get("url", cfg.finance_url)
+    if "key_file" in finance:
+        cfg.finance_key_file = Path(finance["key_file"]).expanduser()
+    return cfg

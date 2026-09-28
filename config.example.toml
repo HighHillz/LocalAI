@@ -1,0 +1,25 @@
+# lumen-agent settings. Copy to ~/.config/lumen-agent/config.toml and edit.
+# Every value here is optional; these are the defaults.
+
+[model]
+name = "qwen3:4b-instruct" # answers directly; fits fully on the RTX 4050 at 16k context
+context = 16384            # tokens the model can see at once
+think = false              # only matters for thinking models such as qwen3:4b
+host = "http://localhost:11434"
+
+[agent]
+max_steps = 12             # most tool calls one request may make before stopping
+max_tool_output = 8000     # characters of a tool result passed back to the model
+
+[files]
+# The only folders the agent can see. Anything outside is refused, including
+# through symlinks. Paths may start with ~.
+allowed = ["~/Documents", "~/Downloads", "~/projects"]
+max_read_bytes = 200000    # larger files are refused rather than truncated silently
+
+[finance]
+# The Apps Script web app (Deploy → Manage deployments → Web app URL).
+# Leave empty to run without the finance tools.
+url = ""
+# File holding the API key, the same value as GENERAL_AI_API_KEY in Script Properties.
+key_file = "~/.config/lumen-agent/finance.key"
