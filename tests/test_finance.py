@@ -2,6 +2,8 @@ import anyio
 import httpx
 import pytest
 
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
+
 from lumen_agent.servers import finance
 from lumen_agent.servers.finance import SheetError, sheet_month
 
@@ -95,3 +97,25 @@ def test_options_shows_only_accounts_and_categories(monkeypatch):
         "Categories: Food",
         "Accounts: Bank",
     ]
+
+
+def test_sheet_errors_reach_the_model(monkeypatch):
+    replies(monkeypatch, httpx.Response(200, json={"success": False, "error": "Unknown account."}))
+
+    async def call():
+        with pytest.raises(ToolError) as e:
+            await finance.server.call_tool("finance_overview", {})
+        return e.value
+
+    error = anyio.run(call)
+    assert not isinstance(error, UnexpectedToolError)
+    assert "Unknown account." in str(error)
+
+
+def test_add_transaction_names_the_missing_arguments(monkeypatch):
+    sent = replies(monkeypatch)
+    with pytest.raises(SheetError, match="Expense needs account and category"):
+        finance.add_transaction("2026-10-11", "Lunch", 250, "Expense", from_account="Bank")
+    with pytest.raises(SheetError, match="Transfer needs to_account"):
+        finance.add_transaction("2026-10-11", "Top up", 5000, "Transfer", from_account="Bank")
+    assert sent == []

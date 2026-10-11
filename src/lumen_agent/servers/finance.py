@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 import httpx
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
 READ_ONLY = ToolAnnotations(read_only_hint=True)
@@ -28,8 +29,10 @@ URL = os.environ.get("LUMEN_FINANCE_URL", "")
 KEY = os.environ.get("LUMEN_FINANCE_KEY", "")
 
 
-class SheetError(RuntimeError):
-    pass
+class SheetError(ToolError):
+    """A failure the model should read and act on. As a ToolError its message is
+    returned to the model; any other exception reaches it only as a bare
+    "Error executing tool", with the reason left in the server's log."""
 
 
 def post(action: str, **params: Any) -> Any:
@@ -166,6 +169,16 @@ def add_transaction(
     between the user's own accounts, such as into the trading platform's funds; it is
     neither income nor expense. Use Investment for buying an investment. Use names
     from transaction_options."""
+    # Checked here so the model is told which arguments to add, not just that some are missing.
+    if type == "Transfer":
+        missing = [n for n, v in (("from_account", from_account), ("to_account", to_account)) if not v]
+    else:
+        missing = [n for n, v in (("account", account), ("category", category)) if not v]
+    if missing:
+        raise SheetError(
+            f"{type} needs {' and '.join(missing)}. Nothing was added. "
+            "Take the exact names from transaction_options, then call add_transaction again."
+        )
     transaction = {
         "date": date,
         "description": description,

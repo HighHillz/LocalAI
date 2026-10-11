@@ -33,6 +33,14 @@ sudo systemctl daemon-reload && sudo systemctl restart ollama
 .venv/bin/lumen-agent ask "what's using my memory?"
 ```
 
+### Super+A
+
+`scripts/toggle-window.sh` opens the chat in a floating kitty window and is bound
+to Super+A in `~/.config/hypr/modules/binds.lua`. The window sits in the
+`special:agent` workspace (the `lumen-agent` rule in `window_rules.lua`), so
+pressing Super+A again hides it and keeps the conversation. Ctrl+D ends the chat
+and closes the window.
+
 ## How it stays safe
 
 - **Folder allow-list.** The file tools only see the folders in `[files] allowed`.
@@ -56,6 +64,7 @@ src/lumen_agent/
   servers/files.py   MCP server: files inside the allowed folders
   servers/system.py  MCP server: read-only system checks
   servers/finance.py MCP server: the finance sheet, through its Apps Script web app
+scripts/toggle-window.sh  show or hide the chat window (Super+A)
 tests/               sandbox, approval gate and prompt tests (pytest)
 ```
 
