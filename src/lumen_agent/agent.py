@@ -10,6 +10,7 @@ manipulated model can't write anything on its own.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import sys
 from collections.abc import Awaitable, Callable
@@ -21,6 +22,12 @@ import ollama
 from mcp import Client, StdioServerParameters
 
 from .config import Config
+
+DECLINED = "The user declined this action."
+REPEATED = (
+    "Error: this exact call already failed in this request, so it was not run again. "
+    "Change the arguments, or stop and tell the user what you need from them."
+)
 
 Confirm = Callable[[str, dict[str, Any]], Awaitable[bool]]
 Notify = Callable[[str, dict[str, Any]], None]
@@ -145,7 +152,7 @@ class Agent:
         if ref is None:
             return f"Error: there is no tool named {name!r}."
         if not ref.read_only and not await self.confirm(name, args):
-            return "The user declined this action."
+            return DECLINED
         if self.notify:
             self.notify(name, args)
         try:
@@ -161,6 +168,10 @@ class Agent:
         """One user turn: loops model → tools until the model answers or runs out of steps."""
         self.messages.append({"role": "user", "content": text})
         tools = [t.schema for t in self.tools.values()]
+        # Calls that errored or were declined this turn. A small model will resend
+        # the same failing call until it runs out of steps; for a write that means
+        # asking the user to approve the same thing again and again.
+        failed: set[str] = set()
         for _ in range(self.cfg.max_steps):
             resp = await self.llm.chat(
                 model=self.cfg.model,
@@ -176,6 +187,12 @@ class Agent:
             for call in msg.tool_calls:
                 name = call.function.name
                 args = dict(call.function.arguments or {})
-                result = await self.call(name, args)
+                key = json.dumps([name, args], sort_keys=True, default=str)
+                if key in failed:
+                    result = REPEATED
+                else:
+                    result = await self.call(name, args)
+                    if result == DECLINED or result.startswith("Error:"):
+                        failed.add(key)
                 self.messages.append({"role": "tool", "tool_name": name, "content": result})
         return f"Stopped after {self.cfg.max_steps} tool steps without a final answer."

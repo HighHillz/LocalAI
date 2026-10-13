@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import anyio
 
-from lumen_agent.agent import Agent, ToolRef
+from lumen_agent.agent import DECLINED, REPEATED, Agent, ToolRef
 from lumen_agent.config import Config
 
 
@@ -66,3 +66,18 @@ def test_leaked_reasoning_is_stripped():
     assert strip_reasoning("Let me think...\n</think>\n\nThe answer is 4050.") == "The answer is 4050."
     assert strip_reasoning("<think>hmm</think>Hi") == "Hi"
     assert strip_reasoning("  plain answer ") == "plain answer"
+
+
+def test_a_failed_call_repeated_in_one_turn_is_not_asked_again():
+    agent, client, asked = make_agent(approve=False)
+    call = SimpleNamespace(function=SimpleNamespace(name="write_thing", arguments={"x": 1}))
+    turns = [SimpleNamespace(message=SimpleNamespace(content="", tool_calls=[call])) for _ in range(3)]
+    turns.append(SimpleNamespace(message=SimpleNamespace(content="I couldn't do that.", tool_calls=None)))
+
+    async def chat(**kwargs):
+        return turns.pop(0)
+
+    agent.llm = SimpleNamespace(chat=chat)
+    assert anyio.run(agent.ask, "do it") == "I couldn't do that."
+    assert asked == ["write_thing"]
+    assert [m["content"] for m in agent.messages if isinstance(m, dict) and m["role"] == "tool"] == [DECLINED, REPEATED, REPEATED]

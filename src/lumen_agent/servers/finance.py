@@ -168,8 +168,13 @@ def add_transaction(
     Transfer needs from_account and to_account instead. Use Transfer for moving money
     between the user's own accounts, such as into the trading platform's funds; it is
     neither income nor expense. Use Investment for buying an investment. Use names
-    from transaction_options."""
+    from transaction_options. If the user hasn't said which account or category,
+    ask them instead of guessing."""
     # Checked here so the model is told which arguments to add, not just that some are missing.
+    if type != "Transfer":
+        # Small models often put an expense's account in from_account ("from my bank").
+        account = account or from_account or to_account
+        from_account = to_account = None
     if type == "Transfer":
         missing = [n for n, v in (("from_account", from_account), ("to_account", to_account)) if not v]
     else:

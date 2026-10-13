@@ -115,7 +115,16 @@ def test_sheet_errors_reach_the_model(monkeypatch):
 def test_add_transaction_names_the_missing_arguments(monkeypatch):
     sent = replies(monkeypatch)
     with pytest.raises(SheetError, match="Expense needs account and category"):
-        finance.add_transaction("2026-10-11", "Lunch", 250, "Expense", from_account="Bank")
+        finance.add_transaction("2026-10-11", "Lunch", 250, "Expense")
     with pytest.raises(SheetError, match="Transfer needs to_account"):
         finance.add_transaction("2026-10-11", "Top up", 5000, "Transfer", from_account="Bank")
     assert sent == []
+
+
+def test_an_expense_takes_its_account_from_from_account(monkeypatch):
+    row = {"id": 7, "date": "2026-10-11", "type": "Expense", "amount": 120, "description": "Auto", "account": "Wallet", "category": "Travel"}
+    sent = replies(monkeypatch, httpx.Response(200, json={"success": True, "data": row}))
+    finance.add_transaction("2026-10-11", "Auto", 120, "Expense", category="Travel", from_account="Wallet")
+    assert sent[0]["transaction"] == {
+        "date": "2026-10-11", "description": "Auto", "amount": 120, "type": "Expense", "account": "Wallet", "category": "Travel",
+    }
