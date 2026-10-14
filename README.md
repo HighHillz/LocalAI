@@ -60,12 +60,15 @@ and closes the window.
 src/lumen_agent/
   config.py          settings from ~/.config/lumen-agent/config.toml
   agent.py           the loop: model ↔ tools, approval gate, output caps
+  alerts.py          daily desktop alerts for medicines close to expiry
   cli.py             terminal front end
   servers/files.py   MCP server: files inside the allowed folders
   servers/system.py  MCP server: read-only system checks
   servers/finance.py MCP server: the finance sheet, through its Apps Script web app
+  servers/medicine.py MCP server: the medicine expiry sheet, through its Apps Script web app
 scripts/toggle-window.sh  show or hide the chat window (Super+A)
-tests/               sandbox, approval gate and prompt tests (pytest)
+systemd/             the user timer that runs alerts.py at 09:00
+tests/               sandbox, approval gate, prompt, finance, medicine and alert tests (pytest)
 ```
 
 ## Model choice

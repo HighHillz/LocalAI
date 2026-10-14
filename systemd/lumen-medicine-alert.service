@@ -1,0 +1,10 @@
+[Unit]
+Description=Lumen Agent: medicine expiry alerts
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/lumen-agent/.venv/bin/python -m lumen_agent.alerts
+# No network yet, or the desktop shell isn't up to show the alert (just logged
+# in, or offline): try again every 10 minutes.
+Restart=on-failure
+RestartSec=600

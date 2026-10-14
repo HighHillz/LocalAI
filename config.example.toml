@@ -23,3 +23,11 @@ max_read_bytes = 200000    # larger files are refused rather than truncated sile
 url = ""
 # File holding the API key, the same value as GENERAL_AI_API_KEY in Script Properties.
 key_file = "~/.config/lumen-agent/finance.key"
+
+[medicine]
+# The Lumen Medicine API web app URL. Leave empty to run without the medicine tools.
+url = ""
+# File holding the API key, the same value as MEDICINE_API_KEY in Script Properties.
+key_file = "~/.config/lumen-agent/medicine.key"
+# Desktop alerts fire when a medicine reaches each of these many days before expiry.
+alert_days = [30, 7, 0]

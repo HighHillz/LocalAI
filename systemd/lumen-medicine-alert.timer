@@ -1,0 +1,10 @@
+[Unit]
+Description=Check medicine expiry dates once a day
+
+[Timer]
+OnCalendar=*-*-* 09:00
+# If the laptop was off at 09:00, run at the next login instead of skipping the day.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
