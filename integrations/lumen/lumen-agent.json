@@ -1,0 +1,7 @@
+{
+  "id": "agent",
+  "name": "Agent",
+  "key": "Super + A",
+  "note": "Chat with the local agent",
+  "glyph": "sparkles"
+}
