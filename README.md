@@ -48,7 +48,8 @@ and closes the window.
 - **Approval gate in code, not in the prompt.** Every tool is marked read-only or
   not by its server. The agent asks you before running any tool that isn't
   read-only, and shows the exact arguments. Declining means the call never
-  reaches the server.
+  reaches the server. Changes to the finance sheet are planned first, and the tool
+  that saves the plan is hidden from the model, so what you approve is what is written.
 - **System tools only read.** They report load, memory, disk, failed services and
   what could be cleaned up. They suggest commands; they never run `sudo`.
 - **No credentials in the repo.** Keys (such as a Google service account) go in
@@ -60,6 +61,7 @@ and closes the window.
 src/lumen_agent/
   config.py          settings from ~/.config/lumen-agent/config.toml
   agent.py           the loop: model ↔ tools, approval gate, output caps
+  journal.py         record of proposed changes and your answers
   alerts.py          daily desktop alerts for medicines close to expiry
   cli.py             terminal front end
   servers/files.py   MCP server: files inside the allowed folders

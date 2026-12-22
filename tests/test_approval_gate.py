@@ -18,7 +18,7 @@ class FakeClient:
 def make_agent(approve):
     asked = []
 
-    async def confirm(name, args):
+    async def confirm(name, args, summary):
         asked.append(name)
         return approve
 
@@ -81,3 +81,83 @@ def test_a_failed_call_repeated_in_one_turn_is_not_asked_again():
     assert anyio.run(agent.ask, "do it") == "I couldn't do that."
     assert asked == ["write_thing"]
     assert [m["content"] for m in agent.messages if isinstance(m, dict) and m["role"] == "tool"] == [DECLINED, REPEATED, REPEATED]
+
+
+PLAN = '{"summary": "Add Coffee?", "args": {"transaction": {"amount": 50}}}'
+
+
+def make_planner(answer, planned=PLAN, journal_file=None):
+    """An agent with one plan tool, `add`, carried out by `commit_add`."""
+    calls, shown = [], []
+
+    class Client:
+        async def call_tool(self, name, args):
+            calls.append((name, args))
+            text = planned if name == "add" else "Added #1"
+            return SimpleNamespace(content=[SimpleNamespace(text=text)], structured_content=None, is_error=text.startswith("no "))
+
+    async def confirm(name, args, summary):
+        shown.append((args, summary))
+        return answer
+
+    agent = Agent(Config(journal_file=journal_file), confirm=confirm)
+    agent.tools = {
+        "add": ToolRef(client=Client(), read_only=False, schema={"function": {"name": "add"}}, commit="commit_add"),
+        "commit_add": ToolRef(client=Client(), read_only=False, schema={"function": {"name": "commit_add"}}),
+    }
+    return agent, calls, shown
+
+
+def test_an_approved_plan_is_carried_out_exactly_as_shown():
+    agent, calls, shown = make_planner(True)
+    assert anyio.run(agent.call, "add", {"amount": 50}) == "Added #1"
+    assert shown == [({"transaction": {"amount": 50}}, "Add Coffee?")]
+    assert calls == [("add", {"amount": 50}), ("commit_add", shown[0][0])]
+
+
+def test_a_correction_declines_and_reaches_the_model():
+    agent, calls, _ = make_planner("use my wallet")
+    assert anyio.run(agent.call, "add", {}) == DECLINED + " They said: use my wallet"
+    assert [name for name, _ in calls] == ["add"]
+
+
+def test_a_plan_that_fails_is_not_put_to_the_user():
+    agent, calls, shown = make_planner(True, planned="no such account")
+    assert anyio.run(agent.call, "add", {}) == "Error: no such account"
+    assert shown == [] and len(calls) == 1
+
+
+def test_the_model_can_neither_see_nor_call_a_commit_tool():
+    agent, calls, shown = make_planner(True)
+    assert anyio.run(agent.call, "commit_add", {}).startswith("Error: there is no tool")
+    seen = []
+
+    async def chat(**kwargs):
+        seen.extend(t["function"]["name"] for t in kwargs["tools"])
+        return SimpleNamespace(message=SimpleNamespace(content="ok", tool_calls=None))
+
+    agent.llm = SimpleNamespace(chat=chat)
+    anyio.run(agent.ask, "hi")
+    assert seen == ["add"] and calls == [] and shown == []
+
+
+def test_every_proposed_change_is_journalled_privately(tmp_path):
+    from lumen_agent import journal
+
+    path = tmp_path / "data" / "journal.jsonl"
+    agent, _, _ = make_planner("use my wallet", journal_file=path)
+    agent.request = "coffee 50"
+    anyio.run(agent.call, "add", {"amount": 50})
+    [entry] = journal.read(path)
+    assert (entry["request"], entry["outcome"], entry["model_args"]) == ("coffee 50", "corrected", {"amount": 50})
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_plan_tool_gets_the_users_words_including_corrections():
+    agent, calls, _ = make_planner("use my wallet")
+    agent.tools["add"].wants_said = True
+    agent.said = ["coffee 50"]
+    anyio.run(agent.call, "add", {"amount": 50})
+    anyio.run(agent.call, "add", {"amount": 50})
+    assert [args["said"] for _, args in calls] == ["coffee 50", "coffee 50\nuse my wallet"]
+

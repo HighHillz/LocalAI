@@ -7,6 +7,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .journal import journal_path
+
 
 def config_dir() -> Path:
     base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
@@ -30,12 +32,13 @@ class Config:
     medicine_url: str = ""
     medicine_key_file: Path = field(default_factory=lambda: config_dir() / "medicine.key")
     medicine_alert_days: list[int] = field(default_factory=lambda: [30, 7, 0])
+    journal_file: Path | None = None  # set by load(), so a bare Config() writes nothing
 
 
 def load(path: Path | None = None) -> Config:
     """Loads the config file if present; a missing file or key keeps the default."""
     path = path or config_dir() / "config.toml"
-    cfg = Config()
+    cfg = Config(journal_file=journal_path())
     if not path.exists():
         return cfg
     with path.open("rb") as f:
