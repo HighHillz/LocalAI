@@ -10,6 +10,7 @@ host = "http://localhost:11434"
 [agent]
 max_steps = 12             # most tool calls one request may make before stopping
 max_tool_output = 8000     # characters of a tool result passed back to the model
+check_numbers = true       # flag numbers in an answer that no tool result gave
 
 [files]
 # The only folders the agent can see. Anything outside is refused, including

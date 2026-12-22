@@ -18,6 +18,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import sys
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
@@ -35,6 +36,46 @@ REPEATED = (
     "Error: this exact call already failed in this request, so it was not run again. "
     "Change the arguments, or stop and tell the user what you need from them."
 )
+
+# Told to the model when its answer has numbers that no tool result or message gave it.
+UNCHECKED = (
+    "Check your answer: these numbers aren't in any tool result: {}. Answer again using "
+    "only numbers that appear in the tool results, copied exactly. Don't calculate new ones."
+)
+NUMBER = re.compile(r"(?<![\w.])(\d+(?:,\d+)*(?:\.\d+)?)\s*(k|lakh|lakhs)?(?![\w])", re.I)
+
+
+def numbers(text: str) -> list[tuple[str, float]]:
+    """The numbers in a text, as written and as values; "2.9k" is 2900."""
+    found = []
+    for m in NUMBER.finditer(text):
+        value = float(m[1].replace(",", ""))
+        scale = {"k": 1e3, "lakh": 1e5, "lakhs": 1e5}.get((m[2] or "").lower(), 1)
+        found.append((m[0].strip(), value * scale))
+    return found
+
+
+def unchecked(answer: str, sources: list[str]) -> list[str]:
+    """Numbers in the answer that none of the sources state. A number counts as
+    stated if it is one of theirs, or one of theirs rounded: to whole rupees, one
+    decimal, or a round figure within 5%. Numbers under 10 and years are skipped."""
+    known = {v for text in sources for _, v in numbers(text)}
+    missing = []
+    for written, value in numbers(answer):
+        if value < 10 or (2000 <= value <= 2100 and value.is_integer()):
+            continue
+        if any(
+            abs(value - k) < 0.006
+            or value == round(k)
+            or abs(value - round(k, 1)) < 1e-9
+            or (written[-1].isalpha() or value % 10 == 0) and abs(value - k) <= 0.05 * k
+            for k in known
+        ):
+            continue
+        if written not in missing:
+            missing.append(written)
+    return missing
+
 
 # Gets the tool, its arguments and, for a planned change, the text describing it.
 # Returns True to approve, or False or the user's correction to decline.
@@ -244,6 +285,16 @@ class Agent:
         self.log(tool=name, model_args=args, proposed=final, outcome=outcome, result=text)
         return text
 
+    def sources(self) -> list[str]:
+        """Everything the model was told: the system prompt, the user's messages and
+        tool results, without the number check's own messages."""
+        return [
+            m["content"]
+            for m in self.messages
+            if isinstance(m, dict) and m["role"] in ("system", "user", "tool")
+            and not m["content"].startswith(UNCHECKED[:20])
+        ]
+
     def log(self, **entry: Any) -> None:
         if self.cfg.journal_file is None:
             return
@@ -263,6 +314,7 @@ class Agent:
         # the same failing call until it runs out of steps; for a write that means
         # asking the user to approve the same thing again and again.
         failed: set[str] = set()
+        checked_at: int | None = None  # where the answer that failed the number check is
         for _ in range(self.cfg.max_steps):
             resp = await self.llm.chat(
                 model=self.cfg.model,
@@ -274,7 +326,18 @@ class Agent:
             msg = resp.message
             self.messages.append(msg)
             if not msg.tool_calls:
-                return strip_reasoning(msg.content or "")
+                answer = strip_reasoning(msg.content or "")
+                missing = unchecked(answer, self.sources()) if self.cfg.check_numbers else []
+                if missing and checked_at is None:
+                    # One more try, then the check and the first answer are dropped from history.
+                    checked_at = len(self.messages) - 1
+                    self.messages.append({"role": "user", "content": UNCHECKED.format(", ".join(missing))})
+                    continue
+                if checked_at is not None:
+                    del self.messages[checked_at : checked_at + 2]
+                if missing:
+                    answer += f"\n\n(Not found in the data I looked up: {', '.join(missing)}. Check these.)"
+                return answer
             for call in msg.tool_calls:
                 name = call.function.name
                 args = dict(call.function.arguments or {})

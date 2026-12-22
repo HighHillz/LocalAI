@@ -161,3 +161,35 @@ def test_a_plan_tool_gets_the_users_words_including_corrections():
     anyio.run(agent.call, "add", {"amount": 50})
     assert [args["said"] for _, args in calls] == ["coffee 50", "coffee 50\nuse my wallet"]
 
+
+def test_numbers_the_tools_never_gave_are_found():
+    from lumen_agent.agent import unchecked
+
+    tool = "spent: ₹2,940 vs ₹2,130 (+₹810, +38%)\nFood: ₹1,176.29 on 2026-12-16 (#732)"
+    assert unchecked("You spent ₹2,940, up ₹810 (38%) on 16 December 2026.", [tool]) == []
+    assert unchecked("About ₹2.9k, roughly 3,000 rupees; bus ₹1,176.3 or ₹1,176, item #732.", [tool]) == []
+    assert unchecked("Together that is ₹5,070, or 72% more.", [tool]) == ["5,070", "72"]
+    assert unchecked("3 items, 7 days", [tool]) == []
+
+
+def test_an_answer_with_made_up_numbers_gets_one_more_try():
+    agent, _, _ = make_agent(approve=True)
+    agent.messages.append({"role": "tool", "tool_name": "x", "content": "spent ₹400"})
+    answers = ["You spent ₹450.", "You spent ₹400."]
+
+    async def chat(**kwargs):
+        return SimpleNamespace(message=SimpleNamespace(content=answers.pop(0), tool_calls=None))
+
+    agent.llm = SimpleNamespace(chat=chat)
+    assert anyio.run(agent.ask, "how much?") == "You spent ₹400."
+    assert [getattr(m, "content", None) or m["content"] for m in agent.messages[-2:]] == ["how much?", "You spent ₹400."]
+
+
+def test_an_answer_that_stays_wrong_is_flagged():
+    agent, _, _ = make_agent(approve=True)
+
+    async def chat(**kwargs):
+        return SimpleNamespace(message=SimpleNamespace(content="You spent ₹450.", tool_calls=None))
+
+    agent.llm = SimpleNamespace(chat=chat)
+    assert anyio.run(agent.ask, "how much?").endswith("(Not found in the data I looked up: 450. Check these.)")

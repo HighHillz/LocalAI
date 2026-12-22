@@ -59,7 +59,8 @@ than last month?", "did I make a profit on the funds I sold?". Python works out
 every figure, including spending against your usual (the median of the last
 `usual_months`) and profit or loss on a sale (a Withdrawal and the "Stocks &
 Funds" Income after it). A month that isn't over is compared with the same days
-of the others.
+of the others. If an answer has a number no tool gave, the model gets one more
+try, then the number is flagged. Turn this off with `check_numbers = false`.
 
 ### The sheet's scripts
 

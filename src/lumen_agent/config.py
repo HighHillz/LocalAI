@@ -31,6 +31,7 @@ class Config:
     finance_key_file: Path = field(default_factory=lambda: config_dir() / "finance.key")
     finance_account: str = "Bank"
     usual_months: int = 6
+    check_numbers: bool = True
     medicine_url: str = ""
     medicine_key_file: Path = field(default_factory=lambda: config_dir() / "medicine.key")
     medicine_alert_days: list[int] = field(default_factory=lambda: [30, 7, 0])
@@ -55,6 +56,7 @@ def load(path: Path | None = None) -> Config:
     agent = raw.get("agent", {})
     cfg.max_steps = int(agent.get("max_steps", cfg.max_steps))
     cfg.max_tool_output = int(agent.get("max_tool_output", cfg.max_tool_output))
+    cfg.check_numbers = bool(agent.get("check_numbers", cfg.check_numbers))
 
     files = raw.get("files", {})
     if "allowed" in files:
