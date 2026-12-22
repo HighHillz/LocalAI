@@ -33,6 +33,36 @@ sudo systemctl daemon-reload && sudo systemctl restart ollama
 .venv/bin/lumen-agent ask "what's using my memory?"
 ```
 
+### Money
+
+Say it the way you'd tell a person:
+
+```
+I spent 50 Rs on coffee today
+Transferred 5000 to Dhan for fund setup yesterday
+the bus fare should be from my wallet
+delete the movie ticket
+```
+
+The model only picks out what you said. Python works out the date, the category
+(from your past transactions, then keywords) and the account (`default_account`
+in the config unless you name one). You then see the finished record, with
+guesses marked, and answer `y`, `n`, or what to change ("from my wallet").
+
+`lumen-agent journal` lists every change it proposed and what you said to it. The
+file is `~/.local/share/lumen-agent/journal.jsonl`; it stays on this machine, only
+you can read it, and it holds your own words and amounts, so don't commit it.
+
+### The sheet's scripts
+
+`apps-script/` holds the code that runs on Google's side. After changing
+`finance-api.gs`, paste it into the Lumen Finance API project, save, then
+**Deploy → Manage deployments → Edit → Version: New version → Deploy**, which
+keeps the same URL. `form.gs` and `form-index.html` are the phone form, in the
+script attached to the spreadsheet (there the page is called `index`).
+
+Deleted transactions move to a `Deleted` tab, which is created on first use.
+
 ### Super+A
 
 `scripts/toggle-window.sh` opens the chat in a floating kitty window and is bound
@@ -61,6 +91,7 @@ and closes the window.
 src/lumen_agent/
   config.py          settings from ~/.config/lumen-agent/config.toml
   agent.py           the loop: model ↔ tools, approval gate, output caps
+  dates.py           "last Friday" → a date
   journal.py         record of proposed changes and your answers
   alerts.py          daily desktop alerts for medicines close to expiry
   cli.py             terminal front end
@@ -71,7 +102,7 @@ src/lumen_agent/
 apps-script/         the Google Apps Script behind the finance sheet and phone form
 scripts/toggle-window.sh  show or hide the chat window (Super+A)
 systemd/             the user timer that runs alerts.py at 09:00
-tests/               sandbox, approval gate, prompt, finance, medicine and alert tests (pytest)
+tests/               sandbox, approval gate, prompt, date, finance, medicine and alert tests (pytest)
 ```
 
 ## Model choice

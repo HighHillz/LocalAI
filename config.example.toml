@@ -23,6 +23,8 @@ max_read_bytes = 200000    # larger files are refused rather than truncated sile
 url = ""
 # File holding the API key, the same value as GENERAL_AI_API_KEY in Script Properties.
 key_file = "~/.config/lumen-agent/finance.key"
+# Used when you don't say which account, spelled as in the Lists tab. "" makes the agent ask.
+default_account = "Bank"
 
 [medicine]
 # The Lumen Medicine API web app URL. Leave empty to run without the medicine tools.

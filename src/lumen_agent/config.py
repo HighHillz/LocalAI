@@ -29,6 +29,7 @@ class Config:
     max_read_bytes: int = 200_000
     finance_url: str = ""
     finance_key_file: Path = field(default_factory=lambda: config_dir() / "finance.key")
+    finance_account: str = "Bank"
     medicine_url: str = ""
     medicine_key_file: Path = field(default_factory=lambda: config_dir() / "medicine.key")
     medicine_alert_days: list[int] = field(default_factory=lambda: [30, 7, 0])
@@ -61,6 +62,7 @@ def load(path: Path | None = None) -> Config:
 
     finance = raw.get("finance", {})
     cfg.finance_url = finance.get("url", cfg.finance_url)
+    cfg.finance_account = finance.get("default_account", cfg.finance_account)
     if "key_file" in finance:
         cfg.finance_key_file = Path(finance["key_file"]).expanduser()
 
