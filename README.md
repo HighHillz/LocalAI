@@ -7,7 +7,7 @@ tool servers ([MCP](https://modelcontextprotocol.io)).
 ## Setup
 
 ```sh
-cd ~/projects/lumen-agent
+cd ~/Projects/lumen-agent
 python -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 ollama pull qwen3:4b-instruct
