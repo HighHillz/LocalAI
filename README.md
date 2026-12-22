@@ -66,6 +66,7 @@ src/lumen_agent/
   servers/system.py  MCP server: read-only system checks
   servers/finance.py MCP server: the finance sheet, through its Apps Script web app
   servers/medicine.py MCP server: the medicine expiry sheet, through its Apps Script web app
+apps-script/         the Google Apps Script behind the finance sheet and phone form
 scripts/toggle-window.sh  show or hide the chat window (Super+A)
 systemd/             the user timer that runs alerts.py at 09:00
 tests/               sandbox, approval gate, prompt, finance, medicine and alert tests (pytest)

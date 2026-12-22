@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background: #f5f3fa;
+      }
+
+      .container {
+        max-width: 450px;
+        margin: auto;
+        background: white;
+        padding: 24px;
+        border-radius: 16px;
+      }
+
+      h1 {
+        text-align: center;
+        margin-top: 0;
+      }
+
+      label {
+        display: block;
+        margin-top: 16px;
+        margin-bottom: 6px;
+        font-weight: bold;
+      }
+
+      input, select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px;
+        font-size: 16px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+      }
+
+      button {
+        width: 100%;
+        margin-top: 24px;
+        padding: 14px;
+        font-size: 16px;
+        font-weight: bold;
+        border: none;
+        border-radius: 8px;
+        background: #5b4397;
+        color: white;
+      }
+
+      button:disabled {
+        background: #aaa;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      #message {
+        text-align: center;
+        margin-top: 15px;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <h1>Add Transaction</h1>
+
+      <!-- DATE -->
+      <label>Date</label>
+      <input type="date" id="date">
+
+      <!-- DESCRIPTION -->
+      <label>Description</label>
+      <input type="text" id="description" placeholder="e.g. Dinner">
+
+      <!-- AMOUNT -->
+      <label>Amount</label>
+      <input type="number" id="amount" placeholder="₹" min="0" step="0.01">
+
+      <!-- TYPE -->
+      <label>Type</label>
+      <select id="type" onchange="updateFields()">
+        <option value="Expense">Expense</option>
+        <option value="Income">Income</option>
+        <option value="Transfer">Transfer</option>
+      </select>
+
+      <!-- NORMAL ACCOUNT -->
+      <div id="normalFields">
+        <label>Account</label>
+        <select id="account">
+          <option value="Bank">Bank</option>
+          <option value="Wallet">Wallet</option>
+          <option value="Dhan">Dhan</option>
+        </select>
+
+        <label>Category</label>
+        <select id="category">
+          <option value="Food">Food</option>
+          <option value="Travel">Travel</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Education">Education</option>
+          <option value="Laundry">Laundry</option>
+          <option value="Bills">Bills</option>
+          <option value="Stocks &amp; Funds">Stocks &amp; Funds</option>
+          <option value="Miscellaneous">Miscellaneous</option>
+          <option value="Income">Income</option>
+        </select>
+      </div>
+
+      <!-- TRANSFER FIELDS -->
+      <div id="transferFields" class="hidden">
+        <label>From</label>
+        <select id="fromAccount">
+          <option value="Bank">Bank</option>
+          <option value="Wallet">Wallet</option>
+          <option value="Dhan">Dhan</option>
+        </select>
+
+        <label>To</label>
+        <select id="toAccount">
+          <option value="Wallet">Wallet</option>
+          <option value="Bank">Bank</option>
+          <option value="Dhan">Dhan</option>
+        </select>
+      </div>
+
+      <button id="submitButton" onclick="submitTransaction()">Add Transaction</button>
+      <div id="message"></div>
+    </div>
+
+    <script>
+      // SET TODAY'S DATE
+      document.getElementById('date').value = new Date().toISOString().split('T')[0];
+
+      // -----------------------------
+      // CHANGE FIELDS BASED ON TYPE
+      // -----------------------------
+
+      function updateFields() {
+        const type = document.getElementById('type').value;
+
+        const normalFields = document.getElementById('normalFields');
+
+        const transferFields = document.getElementById('transferFields');
+
+        if (type === 'Transfer') {
+          normalFields.classList.add('hidden');
+          transferFields.classList.remove('hidden');
+        } else {
+          normalFields.classList.remove('hidden');
+          transferFields.classList.add('hidden');
+        }
+      }
+
+      // -----------------------------
+      // SUBMIT
+      // -----------------------------
+
+      function submitTransaction() {
+        const type = document.getElementById('type').value;
+        const data = {
+          date: document.getElementById('date').value,
+          description: document.getElementById('description').value,
+          amount: document.getElementById('amount').value,
+          type: type
+        };
+
+        // Expense / Income
+        if (type === 'Expense' || type === 'Income') {
+
+          data.account = document.getElementById('account').value;
+          data.category = document.getElementById('category').value;
+        }
+
+        // Transfer
+        if (type === 'Transfer') {
+          data.fromAccount = document.getElementById('fromAccount').value;
+          data.toAccount = document.getElementById('toAccount').value;
+        }
+
+        const button = document.getElementById('submitButton');
+        const message = document.getElementById('message');
+
+        button.disabled = true;
+        button.innerText = 'Adding...';
+
+        // Remember selections for next transaction
+        if (type !== 'Transfer') {
+          localStorage.setItem('lastAccount', document.getElementById('account').value);
+          localStorage.setItem('lastCategory', document.getElementById('category').value);
+        }
+
+        google.script.run.withSuccessHandler(function(result) {
+            message.innerText = '✓ ' + result;
+            message.style.color = 'green';
+
+            // Clear description and amount
+            document.getElementById('description').value = '';
+            document.getElementById('amount').value = '';
+            button.disabled = false;
+            button.innerText = 'Add Transaction';
+          }).withFailureHandler(function(error) {
+            message.innerText = 'Error: ' + error.message;
+            message.style.color = 'red';
+            button.disabled = false;
+            button.innerText = 'Add Transaction';
+          }).addTransaction(data);
+
+      }
+
+      // Remember last-used account and category
+      window.addEventListener('load', function() {
+        const savedAccount = localStorage.getItem('lastAccount');
+        const savedCategory = localStorage.getItem('lastCategory');
+
+        if (savedAccount) {
+          document.getElementById('account').value = savedAccount;
+        }
+        if (savedCategory) {
+          document.getElementById('category').value = savedCategory;
+        }
+
+      });
+    </script>
+  </body>
+</html>
