@@ -27,7 +27,8 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
-from lumen_agent.dates import resolve_date
+from lumen_agent import insights
+from lumen_agent.dates import Period, period_before, resolve_date, resolve_period
 
 READ_ONLY = ToolAnnotations(read_only_hint=True)
 WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=False)
@@ -41,6 +42,7 @@ server = MCPServer("finance", log_level="WARNING")
 URL = os.environ.get("LUMEN_FINANCE_URL", "")
 KEY = os.environ.get("LUMEN_FINANCE_KEY", "")
 DEFAULT_ACCOUNT = os.environ.get("LUMEN_FINANCE_ACCOUNT", "")
+USUAL_MONTHS = int(os.environ.get("LUMEN_FINANCE_USUAL_MONTHS", "6"))
 
 Type = Literal["Expense", "Income", "Investment", "Transfer"]
 
@@ -97,14 +99,6 @@ def money(value: Any) -> str:
     return f"{value:,.2f}" if isinstance(value, (int, float)) else str(value)
 
 
-def sheet_month(month: str) -> str:
-    """'2026-09' → 'Sep 2026', the form the sheet's Month column uses."""
-    try:
-        return datetime.datetime.strptime(month.strip(), "%Y-%m").strftime("%b %Y")
-    except ValueError:
-        raise SheetError(f"month must look like 2026-09, not {month!r}") from None
-
-
 @server.tool(annotations=READ_ONLY)
 def finance_overview() -> str:
     """Current balances from the finance sheet's Dashboard: net worth, bank, wallet,
@@ -120,37 +114,41 @@ def finance_overview() -> str:
     return "\n".join(f"{label}: {money(d.get(key))}" for key, label in labels.items())
 
 
-@server.tool(annotations=READ_ONLY)
-def month_summary(month: str) -> str:
-    """Income, expenses, investments and cash left for one month. month is YYYY-MM,
-    for example 2026-09. Amounts are in rupees."""
-    d = post("monthSummary", month=sheet_month(month))
-    lines = [
-        f"{d['month']}",
-        f"income: {money(d['income'])}",
-        f"expenses: {money(d['expense'])}",
-        f"investments: {money(d['investment'])}",
-        f"cash remaining: {money(d['cashRemaining'])}",
-    ]
-    if d["income"]:
-        lines.append(f"spent {d['expense'] / d['income']:.0%} of income")
-    return "\n".join(lines)
+def period_of(text: str) -> Period:
+    try:
+        return resolve_period(text, datetime.date.today())
+    except ValueError as e:
+        raise SheetError(f"{e}. Use the user's words, such as 'this month', 'November' or '1 Dec to 15 Dec'.") from None
 
 
 @server.tool(annotations=READ_ONLY)
-def spending_by_category(month: str) -> str:
-    """Expenses for one month grouped by category, largest first, with each category's
-    share of the total. month is YYYY-MM, for example 2026-09. Amounts are in rupees."""
-    name = sheet_month(month)
-    d: dict[str, float] = post("categories", month=name)
-    if not d:
-        return f"No expenses recorded for {name}."
-    total = sum(d.values())
-    rows = sorted(d.items(), key=lambda kv: kv[1], reverse=True)
-    lines = [f"expenses by category, {name}:"]
-    lines += [f"  {cat}: {money(amt)} ({amt / total:.0%})" for cat, amt in rows]
-    lines.append(f"  total: {money(total)}")
-    return "\n".join(lines)
+def month_insights(month: str = "this month") -> str:
+    """How a month went: spending, income, investments and cash left; how spending
+    compares with the user's usual; categories far above or below usual; the biggest
+    expenses; and the profit or loss on investments sold. Use it for "how did this
+    month go", "am I spending more than usual" or "biggest expenses". It compares with
+    the usual, not with one other month: when the user names a second period ("than last
+    month", "vs October"), use compare_periods instead. month is the user's words, such as "this month", "last month" or "November". Amounts are in rupees."""
+    return insights.month_report(rows_between()[0], period_of(month), USUAL_MONTHS, datetime.date.today())
+
+
+@server.tool(annotations=READ_ONLY)
+def compare_periods(period: str = "this month", against: str | None = None) -> str:
+    """Compares spending, income and investments between two periods, category by
+    category, with what caused each change. period and against are the user's words,
+    such as "this month", "October", "last week", "2025" or "1 Dec to 15 Dec". Leave
+    against out to compare with the period just before. Amounts are in rupees."""
+    first = period_of(period)
+    second = period_of(against) if against else period_before(first, datetime.date.today())
+    return insights.compare(rows_between()[0], first, second)
+
+
+@server.tool(annotations=READ_ONLY)
+def spending_by_category(period: str = "this month") -> str:
+    """Expenses grouped by category, largest first, with each one's share of the total.
+    period is the user's words, such as "this month", "last week", "November" or
+    "1 Dec to 15 Dec". Amounts are in rupees."""
+    return insights.categories_report(rows_between()[0], period_of(period))
 
 
 @server.tool(annotations=READ_ONLY)

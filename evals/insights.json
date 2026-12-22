@@ -1,0 +1,14 @@
+[
+  {"say": "How did this month go?", "tools": ["month_insights"]},
+  {"say": "Am I spending more than usual?", "tools": ["month_insights"]},
+  {"say": "What were my biggest expenses this month?", "tools": ["month_insights"]},
+  {"say": "Give me a summary of last month", "tools": ["month_insights"]},
+  {"say": "How am I doing compared to last month?", "tools": ["compare_periods", "month_insights"]},
+  {"say": "Compare November with October", "tools": ["compare_periods"]},
+  {"say": "Did I spend more on food this month than last month?", "tools": ["compare_periods", "spending_by_category"], "mentions": ["Swiggy"]},
+  {"say": "Where did my money go last week?", "tools": ["spending_by_category", "compare_periods", "month_insights"]},
+  {"say": "How much did I spend on travel in November?", "tools": ["spending_by_category", "month_insights", "compare_periods"]},
+  {"say": "Did I make a profit on the funds I sold this month?", "tools": ["month_insights", "compare_periods"], "mentions": ["734"]},
+  {"say": "why is my spending so high this month", "tools": ["month_insights", "compare_periods"], "mentions": ["Swiggy"]},
+  {"say": "What's my savings rate this year compared to last year?", "tools": ["compare_periods", "month_insights"]}
+]

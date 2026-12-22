@@ -1,10 +1,12 @@
 """Runs everyday sentences through the real model and finance server, against a
 made-up sheet on this machine. Your own sheet is never contacted.
 
-    .venv/bin/python evals/run.py [--model NAME] [--only TEXT] [--repeat N]
+    .venv/bin/python evals/run.py [--set insights] [--model NAME] [--only TEXT] [--repeat N]
 
-Add your own sentences to transactions.json; `lumen-agent journal` shows the
-ones that needed correcting.
+transactions.json holds changes to the sheet, checked against the rows after.
+Add your own; `lumen-agent journal` shows the ones that needed correcting.
+insights.json holds questions, checked for the tool used, the facts the answer
+mentions, and numbers the tools never gave.
 """
 
 from __future__ import annotations
@@ -46,6 +48,31 @@ def starting_rows() -> list[dict[str, Any]]:
         {"id": i, "date": (today - datetime.timedelta(days=ago)).isoformat(), "description": d, "type": t,
          "amount": a, "account": acc, "category": c}
         for i, (ago, d, t, a, acc, c) in enumerate(rows, 1)
+    ]
+
+
+def history_rows() -> list[dict[str, Any]]:
+    """Seven ordinary months, then a current month heavy on Swiggy with a fund sale."""
+    today = datetime.date.today()
+    rows: list[tuple[Any, ...]] = []
+    month = today.replace(day=1)
+    for back in range(7, -1, -1):
+        start = month
+        for _ in range(back):
+            start = (start - datetime.timedelta(days=1)).replace(day=1)
+        days = [d for d in (2, 5, 9, 14, 18, 23, 27) if back or d <= today.day]
+        rows.append((start, "Allowance", "Income", 6000, "Bank", "Income"))
+        rows.append((start.replace(day=3), "Hostel mess", "Expense", 1800, "Bank", "Food"))
+        rows += [(start.replace(day=d), "Coffee", "Expense", 40, "Bank", "Food") for d in days]
+        rows += [(start.replace(day=d), "Bus fare", "Expense", 35, "Wallet", "Travel") for d in days[::2]]
+        rows.append((start.replace(day=4), "SIP", "Investment", 500, "Dhan", ""))
+        if not back:
+            rows += [(start.replace(day=min(d, today.day)), "Swiggy", "Expense", 450, "Bank", "Food") for d in (2, 4, 6, 8)]
+            rows.append((start.replace(day=1), "Withdrawal: HDFC Flexi Cap", "Withdrawal", 2600, "", ""))
+            rows.append((start.replace(day=1), "Fund withdrawal", "Income", 3334.5, "Bank", "Stocks & Funds"))
+    return [
+        {"id": i, "date": d.isoformat(), "description": desc, "type": t, "amount": a, "account": acc, "category": c}
+        for i, (d, desc, t, a, acc, c) in enumerate(sorted(rows, key=lambda r: r[0]), 1)
     ]
 
 
@@ -143,7 +170,8 @@ def problems(case: dict[str, Any], before: list[dict[str, Any]], after: list[dic
 
 
 async def main(args: argparse.Namespace) -> None:
-    cases = json.loads((Path(__file__).parent / "transactions.json").read_text())
+    cases = json.loads((Path(__file__).parent / f"{args.set}.json").read_text())
+    fresh = history_rows if args.set == "insights" else starting_rows
     cases = [c for c in cases if args.only.lower() in c["say"].lower()] * args.repeat
     http = HTTPServer(("127.0.0.1", 0), Sheet)
     threading.Thread(target=http.serve_forever, daemon=True).start()
@@ -165,14 +193,21 @@ async def main(args: argparse.Namespace) -> None:
         cfg.finance_key_file.write_text("eval")
         async with Agent(cfg, approve, lambda n, a: calls.append(f"{n} {json.dumps(a, ensure_ascii=False)}")) as agent:
             for case in cases:
-                Sheet.rows = starting_rows()
+                Sheet.rows = fresh()
                 before = [dict(t) for t in Sheet.rows]
                 agent.reset()
                 calls.clear()
                 start = time.monotonic()
                 answer = await agent.ask(case["say"])
                 seconds.append(time.monotonic() - start)
-                found = problems(case, before, Sheet.rows)
+                if "tools" in case:
+                    used = [c.split()[0] for c in calls]
+                    found = [] if used and used[0] in case["tools"] else [f"used {used}, wanted one of {case['tools']}"]
+                    found += [f"answer doesn't mention {m!r}" for m in case.get("mentions", []) if m.lower() not in answer.lower()]
+                    found += ["answer has numbers no tool gave"] if "Not found in the data" in answer else []
+                    found += [] if Sheet.rows == before else ["the sheet changed"]
+                else:
+                    found = problems(case, before, Sheet.rows)
                 passed += not found
                 print(f"{'FAIL' if found else 'ok  '} {seconds[-1]:5.1f}s  {case['say']}", flush=True)
                 if found:
@@ -184,6 +219,7 @@ async def main(args: argparse.Namespace) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--set", default="transactions", choices=["transactions", "insights"])
     parser.add_argument("--model", default="")
     parser.add_argument("--only", default="", help="run only the sentences containing this text")
     parser.add_argument("--repeat", type=int, default=1, help="run the list this many times; answers vary")

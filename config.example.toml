@@ -25,6 +25,8 @@ url = ""
 key_file = "~/.config/lumen-agent/finance.key"
 # Used when you don't say which account, spelled as in the Lists tab. "" makes the agent ask.
 default_account = "Bank"
+# "Usual" spending is the median of this many months before the one asked about.
+usual_months = 6
 
 [medicine]
 # The Lumen Medicine API web app URL. Leave empty to run without the medicine tools.

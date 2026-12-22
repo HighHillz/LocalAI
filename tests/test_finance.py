@@ -8,7 +8,7 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 
 from lumen_agent.servers import finance
-from lumen_agent.servers.finance import SheetError, sheet_month
+from lumen_agent.servers.finance import SheetError
 
 
 def replies(monkeypatch, *answers):
@@ -25,13 +25,6 @@ def replies(monkeypatch, *answers):
 
     monkeypatch.setattr(finance.httpx, "post", fake_post)
     return sent
-
-
-def test_sheet_month():
-    assert sheet_month("2026-09") == "Sep 2026"
-    assert sheet_month(" 2027-01 ") == "Jan 2027"
-    with pytest.raises(SheetError):
-        sheet_month("Sept")
 
 
 def test_post_returns_data_and_sends_the_key(monkeypatch):
@@ -70,13 +63,20 @@ def test_post_gives_up_after_two_network_errors(monkeypatch):
 
 
 def test_spending_by_category_sorts_and_totals(monkeypatch):
-    monkeypatch.setattr(finance, "post", lambda action, **p: {"Travel": 900, "Food": 4200, "Bills": 2400})
-    assert finance.spending_by_category("2026-09").splitlines() == [
-        "expenses by category, Sep 2026:",
-        "  Food: 4,200.00 (56%)",
-        "  Bills: 2,400.00 (32%)",
-        "  Travel: 900.00 (12%)",
-        "  total: 7,500.00",
+    rows = [
+        {"date": "2026-09-03", "type": "Expense", "amount": 900, "category": "Travel"},
+        {"date": "2026-09-04", "type": "Expense", "amount": 4200, "category": "Food"},
+        {"date": "2026-09-05", "type": "Expense", "amount": 2400, "category": "Bills"},
+        {"date": "2026-09-06", "type": "Income", "amount": 9999, "category": "Income"},
+        {"date": "2026-10-01", "type": "Expense", "amount": 50, "category": "Food"},
+    ]
+    monkeypatch.setattr(finance, "rows_between", lambda *a: (rows, True))
+    assert finance.spending_by_category("September 2026").splitlines() == [
+        "expenses by category, September 2026 (30 days):",
+        "  Food: ₹4,200 (56%)",
+        "  Bills: ₹2,400 (32%)",
+        "  Travel: ₹900 (12%)",
+        "  total: ₹7,500",
     ]
 
 

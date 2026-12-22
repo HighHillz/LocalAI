@@ -54,6 +54,13 @@ file is `~/.local/share/lumen-agent/journal.jsonl`; it stays on this machine, on
 you can read it, and it holds your own words and amounts, so don't commit it.
 Corrected entries are good candidates for `evals/transactions.json`.
 
+Ask about it the same way: "how did this month go?", "did I spend more on food
+than last month?", "did I make a profit on the funds I sold?". Python works out
+every figure, including spending against your usual (the median of the last
+`usual_months`) and profit or loss on a sale (a Withdrawal and the "Stocks &
+Funds" Income after it). A month that isn't over is compared with the same days
+of the others.
+
 ### The sheet's scripts
 
 `apps-script/` holds the code that runs on Google's side. After changing
@@ -94,6 +101,7 @@ src/lumen_agent/
   agent.py           the loop: model ↔ tools, approval gate, output caps
   dates.py           "last Friday" → a date
   journal.py         record of proposed changes and your answers
+  insights.py        comparisons, usual spending and fund sales, worked out in Python
   alerts.py          daily desktop alerts for medicines close to expiry
   cli.py             terminal front end
   servers/files.py   MCP server: files inside the allowed folders
@@ -101,10 +109,10 @@ src/lumen_agent/
   servers/finance.py MCP server: the finance sheet, through its Apps Script web app
   servers/medicine.py MCP server: the medicine expiry sheet, through its Apps Script web app
 apps-script/         the Google Apps Script behind the finance sheet and phone form
-evals/               everyday sentences run through the real model on a made-up sheet
+evals/               sentences and questions run through the real model on a made-up sheet
 scripts/toggle-window.sh  show or hide the chat window (Super+A)
 systemd/             the user timer that runs alerts.py at 09:00
-tests/               sandbox, approval gate, prompt, date, finance, medicine and alert tests (pytest)
+tests/               sandbox, approval gate, prompt, date, finance, insights, medicine and alert tests (pytest)
 ```
 
 ## Model choice
