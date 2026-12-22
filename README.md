@@ -52,6 +52,7 @@ guesses marked, and answer `y`, `n`, or what to change ("from my wallet").
 `lumen-agent journal` lists every change it proposed and what you said to it. The
 file is `~/.local/share/lumen-agent/journal.jsonl`; it stays on this machine, only
 you can read it, and it holds your own words and amounts, so don't commit it.
+Corrected entries are good candidates for `evals/transactions.json`.
 
 ### The sheet's scripts
 
@@ -100,6 +101,7 @@ src/lumen_agent/
   servers/finance.py MCP server: the finance sheet, through its Apps Script web app
   servers/medicine.py MCP server: the medicine expiry sheet, through its Apps Script web app
 apps-script/         the Google Apps Script behind the finance sheet and phone form
+evals/               everyday sentences run through the real model on a made-up sheet
 scripts/toggle-window.sh  show or hide the chat window (Super+A)
 systemd/             the user timer that runs alerts.py at 09:00
 tests/               sandbox, approval gate, prompt, date, finance, medicine and alert tests (pytest)
